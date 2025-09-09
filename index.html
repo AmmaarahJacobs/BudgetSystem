@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Budget System</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #2c3e50;
+    }
+
+    .grid {
+      display: grid;
+      gap: 20px;
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 14px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+      position: relative;
+    }
+
+    .card h3 {
+      margin: 0 0 15px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #c0392b;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      color: #e74c3c;
+    }
+
+    /* Summary cards */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+
+    .summary .card {
+      text-align: center;
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    .income { color: #27ae60; }
+    .expense { color: #c0392b; }
+    .balance { color: #2980b9; }
+
+    /* Forms */
+    form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    form input, form select, form button {
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+      flex: 1;
+    }
+    form button {
+      background: #007bff;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      flex: 0.5;
+    }
+    form button:hover { background: #0056b3; }
+
+    /* Transaction list */
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      background: #f9f9f9;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    li span { font-weight: bold; }
+
+    /* Budget progress */
+    .progress-container {
+      background: #eee;
+      border-radius: 8px;
+      overflow: hidden;
+      height: 20px;
+      margin-top: 10px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #27ae60;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    /* Charts layout */
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .chart-box canvas {
+      width: 100% !important;
+      height: 250px !important;
+    }
+
+    @media (max-width: 768px) {
+      .chart-box canvas {
+        height: 200px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>FlowFund</h1> 
+  <h2 style="text-align: center; color: #2c3e50;">Your Smart Budget System</h2>
+
+  <div class="grid">
+    <!-- Summary Section -->
+    <div class="summary">
+      <div class="card balance">Balance <br><span id="balance">0</span></div>
+      <div class="card income">Income <br><span id="income">0</span></div>
+      <div class="card expense">Expense <br><span id="expense">0</span></div>
+    </div>
+
+    <!-- Add Transaction -->
+    <div class="card">
+      <h3>Add Transaction</h3>
+      <form id="transactionForm">
+        <input type="number" id="amount" placeholder="Amount" required>
+        <select id="type" required>
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+        <input type="text" id="category" placeholder="Category" required>
+        <input type="text" id="note" placeholder="Note (optional)">
+        <button type="submit">Add</button>
+      </form>
+    </div>
+
+    <!-- Budget Limit -->
+    <div class="card">
+      <h3>Monthly Budget Limit</h3>
+      <input type="number" id="budgetLimit" placeholder="Set monthly budget">
+      <button onclick="setBudget()">Save Limit</button>
+      <div class="progress-container">
+        <div class="progress-bar" id="budgetProgress"></div>
+      </div>
+      <p>Spent: <span id="spentPercent">0%</span> of your budget</p>
+    </div>
+
+    <!-- Savings Plan -->
+    <div class="card">
+      <h3>Savings Plan</h3>
+      <input type="number" id="savingsGoal" placeholder="Set savings goal">
+      <button onclick="setSavings()">Save Goal</button>
+      <p>Saved: <span id="savedAmount">0</span> / <span id="goalAmount">0</span></p>
+    </div>
+
+    <!-- Transactions List -->
+    <div class="card">
+      <h3>Transactions</h3>
+      <ul id="transactionList"></ul>
+    </div>
+
+    <!-- Charts in separate boxes -->
+    <div class="charts">
+      <div class="card chart-box" id="categoryCard">
+        <h3>
+          Spending Breakdown
+          <button class="delete-btn" onclick="deleteChart('category')">✖</button>
+        </h3>
+        <canvas id="categoryChart"></canvas>
+      </div>
+      <div class="card chart-box" id="barCard">
+        <h3>
+          Income vs Expense
+          <button class="delete-btn" onclick="deleteChart('bar')">✖</button>
+        </h3>
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("transactionForm");
+    const transactionList = document.getElementById("transactionList");
+    const balanceEl = document.getElementById("balance");
+    const incomeEl = document.getElementById("income");
+    const expenseEl = document.getElementById("expense");
+    const budgetProgress = document.getElementById("budgetProgress");
+    const spentPercentEl = document.getElementById("spentPercent");
+    const savedAmountEl = document.getElementById("savedAmount");
+    const goalAmountEl = document.getElementById("goalAmount");
+
+    let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+    let budgetLimit = localStorage.getItem("budgetLimit") || 0;
+    let savingsGoal = localStorage.getItem("savingsGoal") || 0;
+
+    // Chart variables
+    let categoryChart, barChart;
+
+    // Add Transaction
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById("amount").value);
+      const type = document.getElementById("type").value;
+      const category = document.getElementById("category").value;
+      const note = document.getElementById("note").value;
+
+      const transaction = {
+        id: Date.now(),
+        amount,
+        type,
+        category,
+        note
+      };
+
+      transactions.push(transaction);
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      form.reset();
+      renderTransactions();
+    });
+
+    // Delete transaction
+    function deleteTransaction(id) {
+      transactions = transactions.filter(t => t.id !== id);
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      renderTransactions();
+    }
+
+    // Set Budget
+    function setBudget() {
+      budgetLimit = document.getElementById("budgetLimit").value;
+      localStorage.setItem("budgetLimit", budgetLimit);
+      renderTransactions();
+    }
+
+    // Set Savings
+    function setSavings() {
+      savingsGoal = document.getElementById("savingsGoal").value;
+      localStorage.setItem("savingsGoal", savingsGoal);
+      renderTransactions();
+    }
+
+    // Render Transactions + Summary
+    function renderTransactions() {
+      transactionList.innerHTML = "";
+      let income = 0, expense = 0, savings = 0;
+      let categoryTotals = {};
+
+      transactions.forEach(t => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div>
+            <strong>${t.category}</strong> (${t.type}) - ${t.note || ""}
+          </div>
+          <div>
+            <span style="color:${t.type === 'income' ? 'green' : 'red'}">
+              ${t.amount}
+            </span>
+            <button onclick="deleteTransaction(${t.id})" style="margin-left:10px; color:red;">X</button>
+          </div>
+        `;
+        transactionList.appendChild(li);
+
+        if (t.type === "income") {
+          income += t.amount;
+        } else {
+          expense += t.amount;
+          categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
+        }
+      });
+
+      const balance = income - expense;
+      balanceEl.textContent = balance.toFixed(2);
+      incomeEl.textContent = income.toFixed(2);
+      expenseEl.textContent = expense.toFixed(2);
+
+      // Budget progress
+      if (budgetLimit > 0) {
+        const spentPercent = Math.min((expense / budgetLimit) * 100, 100);
+        budgetProgress.style.width = spentPercent + "%";
+        spentPercentEl.textContent = spentPercent.toFixed(1) + "%";
+      }
+
+      // Savings progress
+      savings = balance;
+      savedAmountEl.textContent = savings.toFixed(2);
+      goalAmountEl.textContent = savingsGoal;
+
+      // Charts
+      renderCategoryChart(categoryTotals);
+      renderBarChart(income, expense);
+    }
+
+    // Category Pie Chart
+    function renderCategoryChart(data) {
+      const ctx = document.getElementById("categoryChart").getContext("2d");
+      if (categoryChart) categoryChart.destroy();
+      categoryChart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: Object.keys(data),
+          datasets: [{
+            data: Object.values(data),
+            backgroundColor: ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71', '#9b59b6']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    // Income vs Expense Bar Chart
+    function renderBarChart(income, expense) {
+      const ctx = document.getElementById("barChart").getContext("2d");
+      if (barChart) barChart.destroy();
+      barChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Income', 'Expense'],
+          datasets: [{
+            label: 'Amount',
+            data: [income, expense],
+            backgroundColor: ['#27ae60', '#c0392b']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    // Delete Chart
+    function deleteChart(type) {
+      if (type === 'category') {
+        if (categoryChart) categoryChart.destroy();
+        document.getElementById("categoryCard").style.display = "none";
+      } else if (type === 'bar') {
+        if (barChart) barChart.destroy();
+        document.getElementById("barCard").style.display = "none";
+      }
+    }
+
+    // Init
+    renderTransactions();
+  </script>
+</body>
+</html>
